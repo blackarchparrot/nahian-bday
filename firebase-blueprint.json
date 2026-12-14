@@ -1,0 +1,274 @@
+{
+  "entities": {
+    "Comment": {
+      "title": "Comment",
+      "description": "A visitor birthday wish, optional nickname, optional mystery identity clue, and reaction/reply counters.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous Firebase UID of the author (never exposed in UI)."
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Optional visitor nickname."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Birthday wish message text."
+        },
+        "clue": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Optional mystery identity clue for Nahian to guess."
+        },
+        "emoji": {
+          "type": "string",
+          "maxLength": 12,
+          "description": "Selected celebratory emoji badge."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of creation."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["visible", "hidden"],
+          "description": "Moderation visibility status."
+        },
+        "hotCount": {
+          "type": "integer",
+          "description": "Total Hot reactions count."
+        },
+        "notCount": {
+          "type": "integer",
+          "description": "Total Not reactions count."
+        },
+        "replyCount": {
+          "type": "integer",
+          "description": "Total visible replies count."
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "message",
+        "clue",
+        "emoji",
+        "createdAt",
+        "status",
+        "hotCount",
+        "notCount",
+        "replyCount"
+      ]
+    },
+    "Reply": {
+      "title": "Reply",
+      "description": "A one-level reply beneath a birthday guestbook comment.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous Firebase UID of the reply author."
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Optional reply nickname."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Reply text."
+        },
+        "emoji": {
+          "type": "string",
+          "maxLength": 12,
+          "description": "Optional reply emoji."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of reply creation."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["visible", "hidden"],
+          "description": "Moderation visibility status."
+        },
+        "hotCount": {
+          "type": "integer",
+          "description": "Total Hot reactions count on this reply."
+        },
+        "notCount": {
+          "type": "integer",
+          "description": "Total Not reactions count on this reply."
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "message",
+        "emoji",
+        "createdAt",
+        "status",
+        "hotCount",
+        "notCount"
+      ]
+    },
+    "Reaction": {
+      "title": "Reaction",
+      "description": "Per-UID Hot/Not reaction record for deduplicated voting.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["hot", "not"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "type", "updatedAt"]
+    },
+    "Rating": {
+      "title": "Rating",
+      "description": "Per-UID website star rating record (1-5).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rating": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "rating", "updatedAt"]
+    },
+    "RatingStats": {
+      "title": "RatingStats",
+      "description": "Single-document aggregate rating summary for Spark-efficient live updates.",
+      "type": "object",
+      "properties": {
+        "totalCount": {
+          "type": "integer"
+        },
+        "sumRatings": {
+          "type": "integer"
+        },
+        "counts": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["totalCount", "sumRatings", "counts", "updatedAt"]
+    },
+    "VisitorCooldown": {
+      "title": "VisitorCooldown",
+      "description": "Server-enforced per-UID submission timestamp tracker to throttle rapid comment/reply spam.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastCommentAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastReplyAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted owner UID marker created manually in Firebase Console for moderation.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["owner"]
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/comments/{commentId}": {
+      "schema": {
+        "$ref": "#/entities/Comment"
+      },
+      "description": "Publicly visible birthday guestbook comments (newest first)."
+    },
+    "/comments/{commentId}/replies/{replyId}": {
+      "schema": {
+        "$ref": "#/entities/Reply"
+      },
+      "description": "One-level replies beneath a comment (chronological order)."
+    },
+    "/comments/{commentId}/reactions/{reactorUid}": {
+      "schema": {
+        "$ref": "#/entities/Reaction"
+      },
+      "description": "Private per-UID reaction state for deduplicated Hot/Not voting on a comment."
+    },
+    "/comments/{commentId}/replies/{replyId}/reactions/{reactorUid}": {
+      "schema": {
+        "$ref": "#/entities/Reaction"
+      },
+      "description": "Private per-UID reaction state for deduplicated Hot/Not voting on a reply."
+    },
+    "/ratings/{raterUid}": {
+      "schema": {
+        "$ref": "#/entities/Rating"
+      },
+      "description": "Private per-UID 1-5 website star rating document."
+    },
+    "/stats/ratings": {
+      "schema": {
+        "$ref": "#/entities/RatingStats"
+      },
+      "description": "Aggregate website rating counter and star distribution updated atomically with /ratings/{uid}."
+    },
+    "/visitorCooldowns/{visitorUid}": {
+      "schema": {
+        "$ref": "#/entities/VisitorCooldown"
+      },
+      "description": "Server-validated per-UID submission rate-limit timestamps."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminMarker"
+      },
+      "description": "Owner/moderator registry (read-only by matching UID, writable only in Firebase Console)."
+    }
+  }
+}

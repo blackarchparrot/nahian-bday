@@ -1,0 +1,1365 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#05090e">
+<title>Black Parrot OS | System Boot</title>
+
+<style>
+:root {
+    --green: #00ff80;
+    --cyan: #00d9ff;
+    --blue: #168bff;
+    --bg: #030609;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: var(--bg);
+    color: white;
+    font-family: "Courier New", monospace;
+    overflow: hidden;
+    height: 100vh;
+}
+
+/* ================= BOOT SCREEN ================= */
+
+#bootScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    background: #020508;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    transition: opacity 1s, transform 1s;
+}
+
+#bootScreen.exit {
+    opacity: 0;
+    transform: scale(1.025);
+    pointer-events: none;
+}
+
+#terminal {
+    flex: 1;
+    overflow: hidden;
+    font-size: clamp(10px, 1.1vw, 13px);
+    line-height: 1.5;
+    text-shadow: 0 0 5px #00ff8040;
+    overflow-wrap: anywhere;
+}
+
+.line {
+    white-space: pre-wrap;
+    animation: appear .07s ease;
+}
+
+@keyframes appear {
+    from { opacity: 0; transform: translateX(-3px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+.green { color: #00ff80; }
+.white { color: #d9e1e9; }
+.cyan { color: #00d9ff; }
+.yellow { color: #ffdc65; }
+.red { color: #ff5555; }
+.dim { color: #63717c; }
+
+#bootHeader {
+    display: flex;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #183b36;
+    color: var(--green);
+    font-size: 11px;
+}
+
+#bootFooter {
+    padding-top: 12px;
+    border-top: 1px solid #183b36;
+}
+
+#stageText {
+    color: var(--cyan);
+    font-size: 11px;
+    margin-bottom: 7px;
+}
+
+#progressTrack {
+    width: 100%;
+    height: 4px;
+    background: #15221f;
+}
+
+#progressFill {
+    height: 100%;
+    width: 0%;
+    background: var(--green);
+    box-shadow: 0 0 12px var(--green);
+    transition: width .2s;
+}
+
+#progressInfo {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 7px;
+    font-size: 10px;
+    color: #899ba8;
+}
+
+#bootOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    background: #020508;
+    text-align: center;
+    cursor: pointer;
+    padding: 20px;
+}
+
+.bootLogo {
+    font-size: clamp(32px, 7vw, 65px);
+    font-weight: bold;
+    color: var(--green);
+    letter-spacing: 8px;
+    text-shadow: 0 0 25px #00ff80;
+}
+
+.bootSubtitle {
+    color: #8cabb0;
+    margin-top: 12px;
+    font-size: 11px;
+    letter-spacing: 3px;
+}
+
+.bootAction {
+    color: var(--cyan);
+    margin-top: 40px;
+    animation: blink 1s infinite;
+    font-size: 13px;
+}
+
+.bootVersion {
+    color: #52646a;
+    margin-top: 25px;
+    font-size: 10px;
+}
+
+@keyframes blink {
+    50% { opacity: .15; }
+}
+
+.cursor {
+    display: inline-block;
+    width: 8px;
+    height: 14px;
+    background: var(--green);
+    animation: blink .7s infinite;
+}
+
+/* CRT EFFECTS */
+
+#scanlines {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 40;
+    opacity: .10;
+    background: repeating-linear-gradient(
+        transparent 0px,
+        transparent 3px,
+        #ffffff 4px
+    );
+}
+
+#screenFlash {
+    position: fixed;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 50;
+}
+
+.glitch {
+    animation: glitch .18s steps(2);
+}
+
+@keyframes glitch {
+    0% { transform: translateX(0); filter: none; }
+    25% { transform: translateX(3px); filter: hue-rotate(90deg); }
+    50% { transform: translateX(-3px); }
+    100% { transform: translateX(0); filter: none; }
+}
+
+/* ================= DESKTOP ================= */
+
+#desktop {
+    position: fixed;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1.5s;
+    background:
+        radial-gradient(ellipse at 70% 35%, #14577d 0%, transparent 45%),
+        radial-gradient(ellipse at 20% 80%, #123b62 0%, transparent 50%),
+        linear-gradient(135deg, #061525, #06101d 55%, #03070e);
+}
+
+#desktop.visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.wallpaper {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 70% 35%, #1685ad30, transparent 35%),
+        radial-gradient(circle at 20% 70%, #1479a630, transparent 45%);
+}
+
+.wallpaper::before {
+    content: "P";
+    position: absolute;
+    right: 8%;
+    top: 10%;
+    font-size: min(65vw, 600px);
+    font-weight: bold;
+    font-family: Arial, sans-serif;
+    color: #ffffff08;
+    transform: rotate(-15deg);
+}
+
+.topbar {
+    height: 34px;
+    background: #07121de8;
+    border-bottom: 1px solid #ffffff17;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 15px;
+    font: 11px Arial, sans-serif;
+    position: relative;
+    z-index: 2;
+    backdrop-filter: blur(15px);
+}
+
+.topLeft, .topRight {
+    display: flex;
+    align-items: center;
+    gap: 17px;
+}
+
+.parrotBrand {
+    color: #36c5ed;
+    font-weight: bold;
+}
+
+#clock {
+    color: #dce9f2;
+}
+
+.desktopIcons {
+    position: absolute;
+    top: 65px;
+    left: 20px;
+    display: grid;
+    gap: 25px;
+    z-index: 1;
+}
+
+.desktopIcon {
+    width: 80px;
+    border: none;
+    background: transparent;
+    color: white;
+    font: 11px Arial, sans-serif;
+    text-align: center;
+    cursor: pointer;
+    text-shadow: 0 2px 5px black;
+}
+
+.desktopIcon span {
+    display: block;
+    font-size: 30px;
+    margin-bottom: 8px;
+}
+
+.dock {
+    position: absolute;
+    bottom: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    border: 1px solid #ffffff22;
+    border-radius: 16px;
+    background: #091622c9;
+    backdrop-filter: blur(25px);
+    z-index: 5;
+}
+
+.dock button {
+    width: 43px;
+    height: 43px;
+    border: none;
+    border-radius: 10px;
+    background: #172b3d;
+    font-size: 22px;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.dock button:hover {
+    transform: translateY(-9px);
+    background: #205071;
+}
+
+.window {
+    display: none;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(700px, 92vw);
+    height: min(430px, 75vh);
+    background: #09121b;
+    border: 1px solid #36576b;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 20px 80px #000a;
+    z-index: 4;
+}
+
+.window.open {
+    display: block;
+    animation: windowOpen .2s ease;
+}
+
+@keyframes windowOpen {
+    from { opacity: 0; transform: translate(-50%, -47%) scale(.96); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.windowTitle {
+    height: 38px;
+    background: #142432;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 13px;
+    font: 12px Arial, sans-serif;
+    color: #c8e4ef;
+}
+
+.closeWindow {
+    border: none;
+    background: transparent;
+    color: white;
+    cursor: pointer;
+    font-size: 18px;
+}
+
+.windowContent {
+    padding: 18px;
+    height: calc(100% - 38px);
+    overflow: auto;
+    color: var(--green);
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+}
+
+#desktopTerminal {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+#terminalOutput {
+    flex: 1;
+    overflow-y: auto;
+    white-space: pre-wrap;
+}
+
+#terminalInput {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-top: 1px solid #ffffff20;
+    outline: none;
+    color: var(--green);
+    font: inherit;
+    padding-top: 10px;
+}
+
+.desktopWelcome {
+    position: absolute;
+    bottom: 105px;
+    right: 30px;
+    text-align: right;
+    font-family: Arial, sans-serif;
+    text-shadow: 0 2px 12px black;
+}
+
+.desktopWelcome h1 {
+    font-size: clamp(25px, 5vw, 43px);
+    color: #d9f5ff;
+    letter-spacing: 3px;
+}
+
+.desktopWelcome p {
+    color: #65c9e9;
+    font-size: 12px;
+    margin-top: 10px;
+    letter-spacing: 2px;
+}
+
+#soundControl {
+    position: fixed;
+    bottom: 15px;
+    right: 15px;
+    z-index: 8;
+    background: #102435;
+    border: 1px solid #31516a;
+    border-radius: 7px;
+    color: white;
+    padding: 8px 11px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+@media(max-width:600px) {
+    #bootScreen { padding: 10px; }
+    #terminal { font-size: 10px; }
+    .desktopIcons { left: 8px; top: 55px; }
+    .desktopIcon { font-size: 10px; width: 65px; }
+    .dock { gap: 4px; padding: 7px; }
+    .dock button { width: 37px; height: 37px; font-size: 21px; }
+    .desktopWelcome { right: 12px; bottom: 100px; }
+    .topbar { padding: 0 8px; }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- START SCREEN -->
+
+<div id="bootOverlay" onclick="startBoot()">
+    <div>
+        <div class="bootLogo">BP OS ENGINE/div>
+        <div class="bootSubtitle">SECURITY OPERATING ENVIRONMENT</div>
+        <div class="bootAction">[ CLICK ANYWHERE TO POWER ON ]</div>
+        <div class="bootVersion">
+            UEFI FIRMWARE // KERNEL 6.12 // SECURE ENVIRONMENT
+        </div>
+    </div>
+</div>
+
+<!-- BOOT TERMINAL -->
+
+<div id="bootScreen">
+
+    <div id="bootHeader">
+        <span>BP SYSTEM // BOOT CONSOLE</span>
+        <span>UEFI x86_64</span>
+    </div>
+
+    <div id="terminal"></div>
+
+    <div id="bootFooter">
+        <div id="stageText">WAITING FOR SYSTEM INITIALIZATION...</div>
+        <div id="progressTrack">
+            <div id="progressFill"></div>
+        </div>
+        <div id="progressInfo">
+            <span id="progressLabel">SYSTEM STANDBY</span>
+            <span id="progressPercent">0%</span>
+        </div>
+    </div>
+
+</div>
+
+<div id="scanlines"></div>
+<div id="screenFlash"></div>
+
+<!-- DESKTOP -->
+
+<div id="desktop">
+
+    <div class="wallpaper"></div>
+
+    <div class="topbar">
+        <div class="topLeft">
+            <span class="parrotBrand">🦜 BP</span>
+            <span>Applications</span>
+            <span>Places</span>
+            <span>System</span>
+        </div>
+
+        <div class="topRight">
+            <span>● Connected</span>
+            <span>🔊</span>
+            <span>🔋</span>
+            <span id="clock">00:00</span>
+        </div>
+    </div>
+
+    <div class="desktopIcons">
+
+        <button class="desktopIcon" onclick="openApp('terminalWindow')">
+            <span>▣</span>Terminal
+        </button>
+
+        <button class="desktopIcon" onclick="openApp('filesWindow')">
+            <span>📁</span>File System
+        </button>
+
+        <button class="desktopIcon" onclick="openApp('systemWindow')">
+            <span>⚙️</span>System Info
+        </button>
+
+        <button class="desktopIcon" onclick="openApp('aboutWindow')">
+            <span>🦜</span>About
+        </button>
+
+    </div>
+
+    <div class="desktopWelcome">
+        <h1>WELCOME BACK.</h1>
+        <p>YOUR SYSTEM IS READY.</p>
+    </div>
+
+    <!-- TERMINAL WINDOW -->
+
+    <div class="window" id="terminalWindow">
+        <div class="windowTitle">
+            <span>root@parrot: ~ — Terminal</span>
+            <button class="closeWindow"
+                onclick="closeApp('terminalWindow')">×</button>
+        </div>
+
+        <div class="windowContent" id="desktopTerminal">
+            <div id="terminalOutput">
+                PARROT OS SIMULATOR
+                Kernel 6.12.0-sim
+                Type 'help' to see available commands.
+
+                root@parrot:~#
+            </div>
+            <input id="terminalInput" placeholder="Enter command..."
+                autocomplete="off" spellcheck="false">
+        </div>
+    </div>
+
+    <!-- FILES WINDOW -->
+
+    <div class="window" id="filesWindow">
+        <div class="windowTitle">
+            <span>File Manager</span>
+            <button class="closeWindow"
+                onclick="closeApp('filesWindow')">×</button>
+        </div>
+        <div class="windowContent" style="font-family:Arial">
+            📁 /home/root
+            <br><br>
+            📁 Desktop
+            <br><br>
+            📁 Documents
+            <br><br>
+            📁 Downloads
+            <br><br>
+            📁 Pictures
+            <br><br>
+            📁 Projects
+            <br><br>
+            📄 README.txt
+        </div>
+    </div>
+
+    <!-- SYSTEM INFO -->
+
+    <div class="window" id="systemWindow">
+        <div class="windowTitle">
+            <span>System Monitor</span>
+            <button class="closeWindow"
+                onclick="closeApp('systemWindow')">×</button>
+        </div>
+        <div class="windowContent">
+SYSTEM INFORMATION
+────────────────────────────
+
+OS       : BlackParrot Engine
+Kernel   : 6.12.0-sim
+Arch     : x86_64
+CPU      : Simulated multi-core CPU
+Memory   : Simulated 64 GB
+Storage  : Simulated NVMe
+Network  : Browser environment
+Security : Visual simulation
+
+STATUS   : OPERATIONAL
+        </div>
+    </div>
+
+    <!-- ABOUT -->
+
+    <div class="window" id="aboutWindow">
+        <div class="windowTitle">
+            <span>About BP OS</span>
+            <button class="closeWindow"
+                onclick="closeApp('aboutWindow')">×</button>
+        </div>
+        <div class="windowContent">
+PARROT OS — BOOT SIMULATOR
+
+A cinematic Linux-inspired boot experience.
+
+Features:
+- Simulated UEFI and kernel initialization
+- Hardware diagnostics
+- Security verification sequence
+- Audio-generated boot effects
+- Interactive desktop simulation
+- Browser-based terminal
+
+This is a simulation, not an actual operating system.
+
+Developed by Aftab Sunny(Black Parrot)
+        </div>
+    </div>
+
+    <!-- DOCK -->
+
+    <div class="dock">
+        <button title="Applications" onclick="openApp('aboutWindow')">🦜</button>
+        <button title="Terminal" onclick="openApp('terminalWindow')">▣</button>
+        <button title="Files" onclick="openApp('filesWindow')">📁</button>
+        <button title="System" onclick="openApp('systemWindow')">⚙️</button>
+        <button title="Restart" onclick="restartSystem()">⏻</button>
+    </div>
+
+</div>
+
+<button id="soundControl" onclick="toggleSound()">
+    🔊 SOUND ON
+</button>
+
+<script>
+
+/* =========================================
+   CORE ELEMENTS
+========================================= */
+
+const $ = id => document.getElementById(id);
+
+const terminal = $("terminal");
+const bootOverlay = $("bootOverlay");
+const bootScreen = $("bootScreen");
+const desktop = $("desktop");
+
+let started = false;
+let muted = false;
+let audio = null;
+let master = null;
+let fanSource = null;
+let humOsc = null;
+let bootProgress = 0;
+
+/* =========================================
+   AUDIO ENGINE
+========================================= */
+
+function initAudio() {
+
+    const AudioCtx = window.AudioContext ||
+                     window.webkitAudioContext;
+
+    if (!AudioCtx) return;
+
+    audio = new AudioCtx();
+
+    master = audio.createGain();
+    master.gain.value = muted ? 0 : 0.55;
+    master.connect(audio.destination);
+
+}
+
+function tone(freq, duration=.05, type="square", volume=.025) {
+
+    if (!audio || !master) return;
+
+    const osc = audio.createOscillator();
+    const gain = audio.createGain();
+
+    osc.type = type;
+
+    osc.frequency.setValueAtTime(freq, audio.currentTime);
+
+    gain.gain.setValueAtTime(volume, audio.currentTime);
+
+    gain.gain.exponentialRampToValueAtTime(
+        .001,
+        audio.currentTime + duration
+    );
+
+    osc.connect(gain);
+    gain.connect(master);
+
+    osc.start();
+    osc.stop(audio.currentTime + duration);
+
+}
+
+// BIOS POWER SOUND
+
+function powerSound() {
+    tone(55, 1.2, "sawtooth", .08);
+
+    setTimeout(() => tone(110, .4, "sine", .05), 250);
+    setTimeout(() => tone(220, .3, "sine", .025), 600);
+}
+
+// BIOS BEEP
+
+function biosBeep() {
+    tone(1200, .09, "square", .035);
+}
+
+// HARDWARE CONFIRMATION
+
+function hardwareBeep() {
+    tone(850, .06, "sine", .025);
+    setTimeout(() => tone(1250, .08, "sine", .025), 90);
+}
+
+// KEYBOARD SOUND
+
+function keyClick() {
+    tone(350 + Math.random()*500, .015, "square", .012);
+}
+
+// DISK ACTIVITY
+
+function diskSound() {
+    if (!audio) return;
+
+    const duration = .8;
+    const buffer = audio.createBuffer(
+        1,
+        Math.floor(audio.sampleRate * duration),
+        audio.sampleRate
+    );
+
+    const data = buffer.getChannelData(0);
+
+    for(let i=0;i<data.length;i++) {
+        data[i] = (Math.random()*2-1) *
+            (1-i/data.length) * .12;
+    }
+
+    const source = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    const gain = audio.createGain();
+
+    source.buffer = buffer;
+
+    filter.type = "lowpass";
+    filter.frequency.value = 500;
+
+    gain.gain.value = .2;
+
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+
+    source.start();
+}
+
+// FAN / AIRFLOW AMBIENCE
+
+function startFan() {
+    if (!audio) return;
+
+    const length = audio.sampleRate * 2;
+    const buffer = audio.createBuffer(
+        1, length, audio.sampleRate
+    );
+
+    const data = buffer.getChannelData(0);
+
+    for(let i=0;i<length;i++) {
+        data[i] = Math.random()*2-1;
+    }
+
+    fanSource = audio.createBufferSource();
+
+    const filter = audio.createBiquadFilter();
+    const gain = audio.createGain();
+
+    fanSource.buffer = buffer;
+    fanSource.loop = true;
+
+    filter.type = "lowpass";
+    filter.frequency.value = 180;
+
+    gain.gain.value = .035;
+
+    fanSource.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+
+    fanSource.start();
+
+}
+
+// ELECTRICAL HUM
+
+function startHum() {
+    if (!audio) return;
+
+    humOsc = audio.createOscillator();
+
+    const gain = audio.createGain();
+
+    humOsc.type = "sine";
+    humOsc.frequency.value = 50;
+
+    gain.gain.value = .012;
+
+    humOsc.connect(gain);
+    gain.connect(master);
+
+    humOsc.start();
+}
+
+// SHUT DOWN AMBIENCE
+
+function stopAmbience() {
+
+    if (fanSource) {
+        try { fanSource.stop(); } catch(e) {}
+        fanSource = null;
+    }
+
+    if (humOsc) {
+        try { humOsc.stop(); } catch(e) {}
+        humOsc = null;
+    }
+
+}
+
+// FINAL CHIME
+
+function readySound() {
+    [523,659,784,1046].forEach((f,i) => {
+        setTimeout(() => tone(f,.32,"sine",.045), i*160);
+    });
+}
+
+function toggleSound() {
+
+    muted = !muted;
+
+    if(master) {
+        master.gain.setTargetAtTime(
+            muted ? 0 : .55,
+            audio.currentTime,
+            .04
+        );
+    }
+
+    $("soundControl").textContent =
+        muted ? "🔇 SOUND OFF" : "🔊 SOUND ON";
+
+}
+
+/* =========================================
+   TERMINAL ENGINE
+========================================= */
+
+const sleep = ms =>
+    new Promise(resolve => setTimeout(resolve,ms));
+
+function addLine(text,color="green") {
+
+    const el = document.createElement("div");
+
+    el.className = "line " + color;
+    el.textContent = text;
+
+    terminal.appendChild(el);
+
+    while(terminal.children.length > 65) {
+        terminal.firstChild.remove();
+    }
+
+    terminal.scrollTop = terminal.scrollHeight;
+
+}
+
+async function command(text) {
+
+    const el = document.createElement("div");
+    el.className = "line yellow";
+
+    terminal.appendChild(el);
+
+    for(const char of text) {
+
+        el.textContent += char;
+
+        if(char !== " ") keyClick();
+
+        await sleep(8);
+    }
+
+    terminal.scrollTop = terminal.scrollHeight;
+
+}
+
+function updateProgress(percent,stage,label) {
+
+    bootProgress = percent;
+
+    $("progressFill").style.width = percent + "%";
+    $("progressPercent").textContent = percent + "%";
+    $("stageText").textContent = stage;
+    $("progressLabel").textContent = label;
+
+}
+
+function flashScreen() {
+
+    const flash = $("screenFlash");
+
+    flash.style.opacity = ".12";
+
+    setTimeout(() => flash.style.opacity = "0",60);
+
+}
+
+function glitchScreen() {
+
+    bootScreen.classList.add("glitch");
+
+    setTimeout(() => {
+        bootScreen.classList.remove("glitch");
+    },200);
+
+}
+
+/* =========================================
+   BOOT STAGES
+========================================= */
+
+async function stage(name,logs,start,end,delay=45) {
+
+    updateProgress(start,name,"INITIALIZING");
+
+    for(let i=0;i<logs.length;i++) {
+
+        const item = logs[i];
+
+        addLine(item[0],item[1] || "green");
+
+        if(item[0].includes("[ OK ]")) {
+            hardwareBeep();
+        } else if(item[0].includes("WARN")) {
+            tone(330,.12,"square",.025);
+        } else {
+            tone(800 + Math.random()*500,.018,"square",.008);
+        }
+
+        const percent = start +
+            ((end-start)*(i+1)/logs.length);
+
+        $("progressFill").style.width = percent + "%";
+        $("progressPercent").textContent =
+            Math.floor(percent) + "%";
+
+        terminal.scrollTop = terminal.scrollHeight;
+
+        if(Math.random() > .96) glitchScreen();
+
+        await sleep(delay);
+    }
+
+    updateProgress(end,name,"COMPLETE");
+
+    await sleep(180);
+
+}
+
+async function progressTask(name,start,end) {
+
+    updateProgress(start,name,"RUNNING");
+
+    for(let i=0;i<=100;i+=5) {
+
+        const value = start + (end-start)*i/100;
+
+        $("progressFill").style.width = value + "%";
+        $("progressPercent").textContent =
+            Math.floor(value) + "%";
+
+        tone(650+i*3,.012,"sine",.006);
+
+        await sleep(28);
+    }
+
+    updateProgress(end,name,"COMPLETE");
+
+}
+
+/* =========================================
+   MAIN BOOT SEQUENCE
+========================================= */
+
+async function startBoot() {
+
+    if(started) return;
+
+    started = true;
+
+    initAudio();
+
+    if(audio) await audio.resume();
+
+    bootOverlay.style.display = "none";
+
+    powerSound();
+
+    await sleep(500);
+
+    startFan();
+    startHum();
+
+    flashScreen();
+
+    addLine("","green");
+    addLine("PARROT SECURITY OPERATING SYSTEM","cyan");
+    addLine("UEFI FIRMWARE VERSION 2.8.1","white");
+    addLine("Boot session initialized.","dim");
+    addLine("────────────────────────────────────────────","dim");
+
+    await sleep(300);
+
+    biosBeep();
+
+    await command("root@parrot:~# firmware --initialize --verbose");
+
+    await stage("UEFI / HARDWARE DETECTION",[
+        ["[ OK ] UEFI firmware integrity verified"],
+        ["[ OK ] Secure Boot configuration loaded"],
+        ["[ OK ] ACPI power management initialized"],
+        ["[ OK ] CPU architecture: x86_64","cyan"],
+        ["[ OK ] Multi-core processor detected"],
+        ["[ OK ] Memory controller initialized"],
+        ["[ OK ] PCIe bus enumeration completed"],
+        ["[ OK ] USB controllers initialized"],
+        ["[ OK ] NVMe storage controller detected"],
+        ["[ OK ] Display adapter identified"]
+    ],0,15,55);
+
+    await command("root@parrot:~# grub --load-kernel");
+
+    await stage("BOOTLOADER / KERNEL",[
+        ["GRUB: Loading boot configuration...","dim"],
+        ["GRUB: Boot entry verified","cyan"],
+        ["[ OK ] Linux kernel image loaded"],
+        ["[ OK ] Initial RAM filesystem loaded"],
+        ["[ OK ] Kernel decompression complete"],
+        ["[ OK ] Kernel command line parsed"],
+        ["[ OK ] SMP multi-core processing enabled"],
+        ["[ OK ] Virtual memory subsystem ready"],
+        ["[ OK ] Kernel scheduler initialized"],
+        ["[ OK ] System call interface enabled"]
+    ],15,35,50);
+
+    await progressTask("KERNEL SUBSYSTEM INITIALIZATION",35,43);
+
+    diskSound();
+
+    await stage("DRIVER INITIALIZATION",[
+        ["[ OK ] CPU frequency scaling driver"],
+        ["[ OK ] PCI device drivers loaded"],
+        ["[ OK ] NVMe storage driver initialized"],
+        ["[ OK ] USB host controller initialized"],
+        ["[ OK ] HID input devices detected"],
+        ["[ OK ] Graphics driver initialized"],
+        ["[ OK ] Audio subsystem initialized"],
+        ["[ OK ] Thermal management active"],
+        ["[ OK ] Battery management initialized"],
+        ["[ OK ] Filesystem drivers loaded"]
+    ],43,57,45);
+
+    await command("root@parrot:~# security-audit --deep");
+
+    await stage("SECURITY VERIFICATION",[
+        ["[SCAN] Kernel integrity verification...","white"],
+        ["[SCAN] Checking authentication modules...","white"],
+        ["[SCAN] Inspecting system permissions...","white"],
+        ["[SCAN] Verifying encryption configuration...","white"],
+        ["[SCAN] Checking filesystem integrity...","white"],
+        ["[PASS] Kernel signature verified","green"],
+        ["[PASS] Security modules loaded","green"],
+        ["[PASS] Authentication framework ready","green"],
+        ["[PASS] System integrity verified","green"],
+        ["[PASS] Security initialization complete","green"]
+    ],57,70,55);
+
+    await command("root@parrot:~# network --initialize");
+
+    await stage("NETWORK INITIALIZATION",[
+        ["[ OK ] Network interfaces enumerated"],
+        ["[ OK ] Ethernet driver loaded"],
+        ["[ OK ] Wireless interface detected"],
+        ["[ OK ] TCP/IP stack initialized"],
+        ["[ OK ] DNS resolver initialized"],
+        ["[ OK ] NetworkManager started"],
+        ["[ OK ] Firewall rules loaded"],
+        ["[ OK ] Network subsystem ready"]
+    ],70,80,45);
+
+    await command("root@parrot:~# systemctl start multi-user.target");
+
+    await stage("SYSTEMD / SERVICE INITIALIZATION",[
+        ["[ OK ] systemd-journald.service"],
+        ["[ OK ] dbus.service"],
+        ["[ OK ] udev.service"],
+        ["[ OK ] NetworkManager.service"],
+        ["[ OK ] firewall.service"],
+        ["[ OK ] bluetooth.service"],
+        ["[ OK ] authentication.service"],
+        ["[ OK ] user-session.service"],
+        ["[ OK ] display-manager.service"],
+        ["[ OK ] graphical.target reached"]
+    ],80,94,50);
+
+    await progressTask("GRAPHICAL ENVIRONMENT",94,99);
+
+    addLine("","green");
+
+    addLine("[SUCCESS] All initialization routines completed");
+    addLine("[SUCCESS] Kernel status: ACTIVE");
+    addLine("[SUCCESS] Security status: VERIFIED");
+    addLine("[SUCCESS] Hardware status: OPERATIONAL");
+    addLine("[SUCCESS] Graphical environment: READY");
+
+    updateProgress(100,"SYSTEM INITIALIZATION COMPLETE","READY");
+
+    await sleep(700);
+
+    readySound();
+    flashScreen();
+
+    await sleep(450);
+
+    stopAmbience();
+
+    // DESKTOP TRANSITION
+
+    bootScreen.classList.add("exit");
+
+    await sleep(900);
+
+    bootScreen.style.display = "none";
+
+    desktop.classList.add("visible");
+
+    startClock();
+
+    $("terminalInput").addEventListener("keydown",terminalCommand);
+
+}
+
+/* =========================================
+   DESKTOP FUNCTIONS
+========================================= */
+
+function startClock() {
+
+    function update() {
+        $("clock").textContent =
+            new Date().toLocaleTimeString([],{
+                hour:"2-digit",
+                minute:"2-digit"
+            });
+    }
+
+    update();
+
+    setInterval(update,1000);
+
+}
+
+function openApp(id) {
+
+    document.querySelectorAll(".window").forEach(w => {
+        w.classList.remove("open");
+    });
+
+    $(id).classList.add("open");
+
+    if(id === "terminalWindow") {
+        setTimeout(() => $("terminalInput").focus(),100);
+    }
+
+}
+
+function closeApp(id) {
+    $(id).classList.remove("open");
+}
+
+/* =========================================
+   INTERACTIVE TERMINAL
+========================================= */
+
+function terminalCommand(e) {
+
+    if(e.key !== "Enter") return;
+
+    const input = $("terminalInput");
+    const output = $("terminalOutput");
+
+    const cmd = input.value.trim().toLowerCase();
+
+    if(!cmd) return;
+
+    output.textContent += "\nroot@parrot:~# " + cmd + "\n";
+
+    const commands = {
+
+        help:
+`Available commands:
+
+help       Show commands
+clear      Clear terminal
+whoami     Current user
+uname -a   Kernel information
+neofetch   System information
+ls         List directories
+date       Current date
+uptime     System status
+reboot     Restart simulator`,
+
+        whoami: "root",
+
+        "uname -a":
+        "Linux parrot 6.12.0-sim x86_64 GNU/Linux",
+
+        neofetch:
+`       .--.          OS: Parrot-inspired Linux
+      |o_o |         Kernel: 6.12.0-sim
+      |:_/ |         Shell: bash-sim
+     //   \\ \\        CPU: Simulated x86_64
+    (|     | )       Memory: 16 GB (simulated)
+   /'\\_   _/\`\\
+   \\___)=(___/`,
+
+        ls:
+        "Desktop  Documents  Downloads  Pictures  Projects",
+
+        date: new Date().toString(),
+
+        uptime: "System status: ONLINE (simulated)",
+
+        clear: "",
+
+        reboot: "Restarting system..."
+    };
+
+    if(cmd === "clear") {
+        output.textContent = "";
+    } else if(cmd === "reboot") {
+        output.textContent += commands.reboot;
+        setTimeout(restartSystem,500);
+    } else {
+        output.textContent +=
+            (commands[cmd] || "Command not found. Type 'help'.");
+    }
+
+    output.scrollTop = output.scrollHeight;
+
+    input.value = "";
+
+}
+
+/* =========================================
+   RESTART
+========================================= */
+
+function restartSystem() {
+
+    started = false;
+
+    stopAmbience();
+
+    if(audio) {
+        audio.close();
+        audio = null;
+        master = null;
+    }
+
+    desktop.classList.remove("visible");
+
+    document.querySelectorAll(".window").forEach(w => {
+        w.classList.remove("open");
+    });
+
+    bootScreen.style.display = "flex";
+    bootScreen.classList.remove("exit");
+
+    terminal.innerHTML = "";
+
+    updateProgress(0,"SYSTEM STANDBY","RESTARTING");
+
+    bootOverlay.style.display = "grid";
+
+}
+
+/* KEYBOARD BOOT */
+
+document.addEventListener("keydown",e => {
+
+    if(!started &&
+       bootOverlay.style.display !== "none" &&
+       (e.key === "Enter" || e.key === " ")) {
+
+        e.preventDefault();
+        startBoot();
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>
+

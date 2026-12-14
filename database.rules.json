@@ -1,0 +1,24 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "typing": {
+      "guestbook": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.val() === null || (newData.hasChildren(['isTyping', 'updatedAt']) && newData.child('isTyping').isBoolean() && (!newData.hasChild('scope') || (newData.child('scope').isString() && (newData.child('scope').val() === 'comment' || newData.child('scope').val() === 'reply'))) && (!newData.hasChild('targetId') || (newData.child('targetId').isString() && newData.child('targetId').val().length <= 128)))"
+        }
+      }
+    },
+    "presence": {
+      "online": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.val() === null || (newData.hasChildren(['active', 'lastSeen']) && newData.child('active').isBoolean())"
+        }
+      }
+    }
+  }
+}

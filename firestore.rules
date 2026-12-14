@@ -1,0 +1,362 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Entity Validation Blueprints (synchronized with firebase-blueprint.json)
+    function isValidCommentCreate(data) {
+      return data.keys().hasAll([
+          'uid', 'nickname', 'message', 'clue', 'emoji',
+          'createdAt', 'status', 'hotCount', 'notCount', 'replyCount'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'nickname', 'message', 'clue', 'emoji',
+          'createdAt', 'status', 'hotCount', 'notCount', 'replyCount'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128
+        && data.nickname is string && data.nickname.size() <= 30
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.clue is string && data.clue.size() <= 150
+        && data.emoji is string && data.emoji.size() <= 12
+        && data.createdAt == request.time
+        && data.status == 'visible'
+        && data.hotCount is int && data.hotCount == 0
+        && data.notCount is int && data.notCount == 0
+        && data.replyCount is int && data.replyCount == 0;
+    }
+
+    function isValidCommentUpdateShape(data) {
+      return data.keys().hasAll([
+          'uid', 'nickname', 'message', 'clue', 'emoji',
+          'createdAt', 'status', 'hotCount', 'notCount', 'replyCount'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'nickname', 'message', 'clue', 'emoji',
+          'createdAt', 'status', 'hotCount', 'notCount', 'replyCount'
+        ])
+        && data.uid is string && data.uid == existing().uid && data.uid.size() <= 128
+        && data.nickname is string && data.nickname == existing().nickname && data.nickname.size() <= 30
+        && data.message is string && data.message == existing().message && data.message.size() >= 1 && data.message.size() <= 500
+        && data.clue is string && data.clue == existing().clue && data.clue.size() <= 150
+        && data.emoji is string && data.emoji == existing().emoji && data.emoji.size() <= 12
+        && data.createdAt == existing().createdAt
+        && (data.status == 'visible' || data.status == 'hidden')
+        && data.hotCount is int && data.hotCount >= 0
+        && data.notCount is int && data.notCount >= 0
+        && data.replyCount is int && data.replyCount >= 0;
+    }
+
+    function isValidReplyCreate(data) {
+      return data.keys().hasAll([
+          'uid', 'nickname', 'message', 'emoji',
+          'createdAt', 'status', 'hotCount', 'notCount'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'nickname', 'message', 'emoji',
+          'createdAt', 'status', 'hotCount', 'notCount'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128
+        && data.nickname is string && data.nickname.size() <= 30
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 300
+        && data.emoji is string && data.emoji.size() <= 12
+        && data.createdAt == request.time
+        && data.status == 'visible'
+        && data.hotCount is int && data.hotCount == 0
+        && data.notCount is int && data.notCount == 0;
+    }
+
+    function isValidReplyUpdateShape(data) {
+      return data.keys().hasAll([
+          'uid', 'nickname', 'message', 'emoji',
+          'createdAt', 'status', 'hotCount', 'notCount'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'nickname', 'message', 'emoji',
+          'createdAt', 'status', 'hotCount', 'notCount'
+        ])
+        && data.uid is string && data.uid == existing().uid && data.uid.size() <= 128
+        && data.nickname is string && data.nickname == existing().nickname && data.nickname.size() <= 30
+        && data.message is string && data.message == existing().message && data.message.size() >= 1 && data.message.size() <= 300
+        && data.emoji is string && data.emoji == existing().emoji && data.emoji.size() <= 12
+        && data.createdAt == existing().createdAt
+        && (data.status == 'visible' || data.status == 'hidden')
+        && data.hotCount is int && data.hotCount >= 0
+        && data.notCount is int && data.notCount >= 0;
+    }
+
+    function isValidReaction(data) {
+      return data.keys().hasAll(['uid', 'type', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'type', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128
+        && (data.type == 'hot' || data.type == 'not')
+        && data.updatedAt == request.time;
+    }
+
+    function isValidReactionDelta(hotDelta, notDelta, reactionPath) {
+      return (
+        // New Hot
+        (hotDelta == 1 && notDelta == 0
+          && !exists(reactionPath)
+          && existsAfter(reactionPath)
+          && getAfter(reactionPath).data.type == 'hot')
+        ||
+        // New Not
+        (hotDelta == 0 && notDelta == 1
+          && !exists(reactionPath)
+          && existsAfter(reactionPath)
+          && getAfter(reactionPath).data.type == 'not')
+        ||
+        // Switch Not -> Hot
+        (hotDelta == 1 && notDelta == -1
+          && exists(reactionPath)
+          && get(reactionPath).data.type == 'not'
+          && existsAfter(reactionPath)
+          && getAfter(reactionPath).data.type == 'hot')
+        ||
+        // Switch Hot -> Not
+        (hotDelta == -1 && notDelta == 1
+          && exists(reactionPath)
+          && get(reactionPath).data.type == 'hot'
+          && existsAfter(reactionPath)
+          && getAfter(reactionPath).data.type == 'not')
+        ||
+        // Remove Hot
+        (hotDelta == -1 && notDelta == 0
+          && exists(reactionPath)
+          && get(reactionPath).data.type == 'hot'
+          && !existsAfter(reactionPath))
+        ||
+        // Remove Not
+        (hotDelta == 0 && notDelta == -1
+          && exists(reactionPath)
+          && get(reactionPath).data.type == 'not'
+          && !existsAfter(reactionPath))
+      );
+    }
+
+    function isValidRating(data) {
+      return data.keys().hasAll(['uid', 'rating', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'rating', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRatingStats(data) {
+      return data.keys().hasAll(['totalCount', 'sumRatings', 'counts', 'updatedAt'])
+        && data.keys().hasOnly(['totalCount', 'sumRatings', 'counts', 'updatedAt'])
+        && data.totalCount is int && data.totalCount >= 0
+        && data.sumRatings is int && data.sumRatings >= data.totalCount && data.sumRatings <= data.totalCount * 5
+        && data.counts is map
+        && data.counts.keys().hasAll(['1', '2', '3', '4', '5'])
+        && data.counts.keys().hasOnly(['1', '2', '3', '4', '5'])
+        && data.counts['1'] is int && data.counts['1'] >= 0
+        && data.counts['2'] is int && data.counts['2'] >= 0
+        && data.counts['3'] is int && data.counts['3'] >= 0
+        && data.counts['4'] is int && data.counts['4'] >= 0
+        && data.counts['5'] is int && data.counts['5'] >= 0
+        && (data.counts['1'] + data.counts['2'] + data.counts['3'] + data.counts['4'] + data.counts['5']) == data.totalCount
+        && data.updatedAt == request.time;
+    }
+
+    function isValidCooldownShape(data) {
+      return data.keys().hasAll(['uid', 'lastCommentAt', 'lastReplyAt'])
+        && data.keys().hasOnly(['uid', 'lastCommentAt', 'lastReplyAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() <= 128
+        && (data.lastCommentAt == null || data.lastCommentAt is timestamp)
+        && (data.lastReplyAt == null || data.lastReplyAt is timestamp);
+    }
+
+    // Comments Collection
+    match /comments/{commentId} {
+      allow list: if isSignedIn() && (resource.data.status == 'visible' || isAdmin());
+      allow get: if isSignedIn() && isValidId(commentId) && (existing().status == 'visible' || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(commentId)
+        && isValidCommentCreate(incoming())
+        && existsAfter(/databases/$(database)/documents/visitorCooldowns/$(request.auth.uid));
+
+      allow update: if isSignedIn()
+        && isValidId(commentId)
+        && isValidCommentUpdateShape(incoming())
+        && (
+          // Action 1: Owner moderation (hide/restore status only)
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+          ||
+          // Action 2: Visitor reaction count sync backed atomically by /reactions/{uid}
+          (existing().status == 'visible'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hotCount', 'notCount'])
+            && isValidReactionDelta(
+              incoming().hotCount - existing().hotCount,
+              incoming().notCount - existing().notCount,
+              /databases/$(database)/documents/comments/$(commentId)/reactions/$(request.auth.uid)
+            ))
+          ||
+          // Action 3: Reply counter increment (+1)
+          (existing().status == 'visible'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['replyCount'])
+            && incoming().replyCount == existing().replyCount + 1)
+        );
+
+      allow delete: if isAdmin() && isValidId(commentId);
+
+      // Comment Reactions (Private per-UID voting record)
+      match /reactions/{reactorUid} {
+        allow get: if isOwner(reactorUid) && isValidId(commentId) && isValidId(reactorUid);
+        allow list: if false;
+        allow create, update: if isOwner(reactorUid)
+          && isValidId(commentId)
+          && isValidId(reactorUid)
+          && isValidReaction(incoming());
+        allow delete: if isOwner(reactorUid) && isValidId(commentId) && isValidId(reactorUid);
+      }
+
+      // One-Level Replies Subcollection
+      match /replies/{replyId} {
+        allow list: if isSignedIn() && (resource.data.status == 'visible' || isAdmin());
+        allow get: if isSignedIn()
+          && isValidId(commentId)
+          && isValidId(replyId)
+          && (existing().status == 'visible' || isAdmin());
+
+        allow create: if isSignedIn()
+          && isValidId(commentId)
+          && isValidId(replyId)
+          && isValidReplyCreate(incoming())
+          && get(/databases/$(database)/documents/comments/$(commentId)).data.status == 'visible'
+          && getAfter(/databases/$(database)/documents/comments/$(commentId)).data.replyCount
+             == get(/databases/$(database)/documents/comments/$(commentId)).data.replyCount + 1
+          && existsAfter(/databases/$(database)/documents/visitorCooldowns/$(request.auth.uid));
+
+        allow update: if isSignedIn()
+          && isValidId(commentId)
+          && isValidId(replyId)
+          && isValidReplyUpdateShape(incoming())
+          && (
+            (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+            ||
+            (existing().status == 'visible'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['hotCount', 'notCount'])
+              && isValidReactionDelta(
+                incoming().hotCount - existing().hotCount,
+                incoming().notCount - existing().notCount,
+                /databases/$(database)/documents/comments/$(commentId)/replies/$(replyId)/reactions/$(request.auth.uid)
+              ))
+          );
+
+        allow delete: if isAdmin() && isValidId(commentId) && isValidId(replyId);
+
+        match /reactions/{reactorUid} {
+          allow get: if isOwner(reactorUid)
+            && isValidId(commentId)
+            && isValidId(replyId)
+            && isValidId(reactorUid);
+          allow list: if false;
+          allow create, update: if isOwner(reactorUid)
+            && isValidId(commentId)
+            && isValidId(replyId)
+            && isValidId(reactorUid)
+            && isValidReaction(incoming());
+          allow delete: if isOwner(reactorUid)
+            && isValidId(commentId)
+            && isValidId(replyId)
+            && isValidId(reactorUid);
+        }
+      }
+    }
+
+    // Per-UID Website Ratings (private per visitor UID; never scraped)
+    match /ratings/{raterUid} {
+      allow get: if isOwner(raterUid) && isValidId(raterUid);
+      allow list: if isAdmin();
+      allow create, update: if isOwner(raterUid)
+        && isValidId(raterUid)
+        && isValidRating(incoming());
+      allow delete: if isAdmin() && isValidId(raterUid);
+    }
+
+    // Aggregate Website Rating Statistics
+    match /stats/{statId} {
+      allow get: if isSignedIn() && statId == 'ratings';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && statId == 'ratings'
+        && isValidRatingStats(incoming())
+        && incoming().totalCount == 1
+        && existsAfter(/databases/$(database)/documents/ratings/$(request.auth.uid))
+        && incoming().sumRatings == getAfter(/databases/$(database)/documents/ratings/$(request.auth.uid)).data.rating;
+      allow update: if isSignedIn()
+        && statId == 'ratings'
+        && isValidRatingStats(incoming())
+        && existsAfter(/databases/$(database)/documents/ratings/$(request.auth.uid))
+        && (incoming().totalCount == existing().totalCount || incoming().totalCount == existing().totalCount + 1)
+        && (incoming().sumRatings - existing().sumRatings) >= -4
+        && (incoming().sumRatings - existing().sumRatings) <= 5;
+      allow delete: if false;
+    }
+
+    // Per-UID Submission Cooldown Guard (5s comments, 3s replies)
+    match /visitorCooldowns/{visitorUid} {
+      allow get: if isOwner(visitorUid) && isValidId(visitorUid);
+      allow list: if false;
+      allow create: if isOwner(visitorUid)
+        && isValidId(visitorUid)
+        && isValidCooldownShape(incoming())
+        && (incoming().lastCommentAt == null || incoming().lastCommentAt == request.time)
+        && (incoming().lastReplyAt == null || incoming().lastReplyAt == request.time);
+      allow update: if isOwner(visitorUid)
+        && isValidId(visitorUid)
+        && isValidCooldownShape(incoming())
+        && (
+          incoming().lastCommentAt == existing().lastCommentAt
+          || (
+            incoming().lastCommentAt == request.time
+            && (existing().lastCommentAt == null || request.time >= existing().lastCommentAt + duration.value(5, 's'))
+          )
+        )
+        && (
+          incoming().lastReplyAt == existing().lastReplyAt
+          || (
+            incoming().lastReplyAt == request.time
+            && (existing().lastReplyAt == null || request.time >= existing().lastReplyAt + duration.value(3, 's'))
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Owner Moderation Marker (managed exclusively via Firebase Console)
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) && isValidId(adminUid);
+      allow list, create, update, delete: if false;
+    }
+  }
+}

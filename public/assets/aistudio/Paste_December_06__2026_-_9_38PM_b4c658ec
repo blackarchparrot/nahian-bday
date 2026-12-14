@@ -1,0 +1,1395 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#05090d">
+<title>Black Parrot OS | BP OS Engine</title>
+
+<style>
+:root {
+    --bg: #05090d;
+    --panel: rgba(10, 21, 27, .94);
+    --panel-light: rgba(17, 30, 41, .96);
+    --green: #00ff9c;
+    --cyan: #00d9ff;
+    --muted: #718695;
+    --text: #d7e5ed;
+    --border: rgba(0, 255, 156, .2);
+    --shadow: 0 20px 70px rgba(0,0,0,.55);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Consolas", "Courier New", monospace;
+    user-select: none;
+}
+
+button, input {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+/* BACKGROUND */
+
+.background {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(0,255,156,.09), transparent 55%),
+        linear-gradient(rgba(0,255,156,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,156,.025) 1px, transparent 1px),
+        #05090d;
+    background-size: auto, 38px 38px, 38px 38px, auto;
+}
+
+.background::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        transparent 0px,
+        transparent 3px,
+        rgba(0,0,0,.13) 4px
+    );
+}
+
+/* BOOT SCREEN */
+
+#bootScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+        radial-gradient(ellipse at center, rgba(0,255,156,.08), transparent 58%),
+        #04080c;
+    transition: opacity .8s ease, visibility .8s ease;
+}
+
+#bootScreen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.boot-content {
+    width: min(570px, 100%);
+    text-align: center;
+}
+
+.logo {
+    width: 105px;
+    height: 105px;
+    margin: 0 auto 24px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--green);
+    border-radius: 27px;
+    color: var(--green);
+    font-size: 42px;
+    font-weight: 900;
+    letter-spacing: -5px;
+    text-shadow: 0 0 25px var(--green);
+    box-shadow: 0 0 35px rgba(0,255,156,.15),
+                inset 0 0 25px rgba(0,255,156,.08);
+    animation: logoPulse 2s infinite alternate;
+}
+
+@keyframes logoPulse {
+    from { box-shadow: 0 0 15px rgba(0,255,156,.1); }
+    to { box-shadow: 0 0 45px rgba(0,255,156,.35); }
+}
+
+.boot-title {
+    margin: 0;
+    color: white;
+    font-size: clamp(23px, 5vw, 34px);
+    font-weight: 900;
+    letter-spacing: 5px;
+}
+
+.boot-subtitle {
+    margin-top: 10px;
+    color: var(--green);
+    font-size: 11px;
+    letter-spacing: 4px;
+}
+
+.boot-version {
+    margin-top: 9px;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.boot-progress-area {
+    margin-top: 48px;
+    text-align: left;
+}
+
+.boot-status {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    color: var(--green);
+    font-size: 11px;
+}
+
+.progress-track {
+    width: 100%;
+    height: 5px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #17242b;
+}
+
+.progress-fill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), var(--cyan));
+    box-shadow: 0 0 15px var(--green);
+    transition: width .15s linear;
+}
+
+.boot-log {
+    height: 115px;
+    margin-top: 18px;
+    overflow: hidden;
+    color: #79948c;
+    font-size: 10px;
+    line-height: 1.8;
+    text-align: left;
+}
+
+.boot-log .success {
+    color: var(--green);
+}
+
+.boot-log .info {
+    color: var(--cyan);
+}
+
+.boot-hint {
+    margin-top: 28px;
+    color: #637783;
+    font-size: 10px;
+    letter-spacing: 1px;
+    animation: blink 1.5s infinite;
+}
+
+@keyframes blink {
+    50% { opacity: .35; }
+}
+
+/* DESKTOP */
+
+#desktop {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    display: none;
+}
+
+#desktop.visible {
+    display: block;
+    animation: desktopFade .8s ease;
+}
+
+@keyframes desktopFade {
+    from { opacity: 0; transform: scale(1.02); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.desktop-label {
+    position: absolute;
+    top: 30px;
+    left: 32px;
+    color: rgba(0,255,156,.55);
+    font-size: 11px;
+    line-height: 1.9;
+    letter-spacing: 1px;
+}
+
+.desktop-label strong {
+    display: block;
+    color: var(--green);
+    font-size: 15px;
+    letter-spacing: 3px;
+}
+
+.desktop-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 55px;
+    pointer-events: none;
+}
+
+.desktop-mark {
+    color: rgba(0,255,156,.14);
+    font-size: clamp(65px, 15vw, 150px);
+    font-weight: 900;
+    letter-spacing: -12px;
+    text-shadow: 0 0 70px rgba(0,255,156,.1);
+}
+
+.desktop-caption {
+    margin-top: 12px;
+    color: rgba(180,220,210,.35);
+    font-size: 10px;
+    letter-spacing: 5px;
+}
+
+/* DESKTOP ICONS */
+
+.desktop-icons {
+    position: absolute;
+    top: 120px;
+    left: 30px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.desktop-icon {
+    width: 76px;
+    padding: 9px 5px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text);
+    text-align: center;
+}
+
+.desktop-icon:hover {
+    border-color: var(--border);
+    background: rgba(0,255,156,.06);
+}
+
+.desktop-icon .symbol {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--green);
+    font-size: 24px;
+}
+
+.desktop-icon span:last-child {
+    font-size: 10px;
+}
+
+/* TASKBAR */
+
+#taskbar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 17px;
+    border-top: 1px solid rgba(0,255,156,.2);
+    background: rgba(4,10,14,.92);
+    backdrop-filter: blur(16px);
+}
+
+.start-button {
+    height: 33px;
+    padding: 0 14px;
+    border: 1px solid rgba(0,255,156,.35);
+    border-radius: 5px;
+    background: rgba(0,255,156,.08);
+    color: var(--green);
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.start-button:hover {
+    background: rgba(0,255,156,.18);
+}
+
+.taskbar-brand {
+    color: #8ba49f;
+    font-size: 10px;
+    letter-spacing: 1px;
+}
+
+.taskbar-spacer {
+    flex: 1;
+}
+
+.taskbar-status {
+    color: #8da69f;
+    font-size: 10px;
+}
+
+#clock {
+    min-width: 70px;
+    color: var(--green);
+    font-size: 12px;
+    text-align: right;
+}
+
+/* START MENU */
+
+#startMenu {
+    position: absolute;
+    bottom: 57px;
+    left: 14px;
+    z-index: 80;
+    width: 230px;
+    display: none;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(18px);
+}
+
+#startMenu.open {
+    display: block;
+    animation: menuIn .15s ease;
+}
+
+@keyframes menuIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.menu-heading {
+    padding: 8px 9px 14px;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+    color: var(--green);
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+.menu-item {
+    width: 100%;
+    margin-top: 5px;
+    padding: 11px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font-size: 12px;
+}
+
+.menu-item:hover {
+    background: rgba(0,255,156,.1);
+    color: var(--green);
+}
+
+/* WINDOWS */
+
+.app-window {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 20;
+    width: min(680px, calc(100vw - 28px));
+    height: min(450px, calc(100vh - 100px));
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid rgba(0,255,156,.35);
+    border-radius: 9px;
+    background: var(--panel);
+    box-shadow: var(--shadow);
+    backdrop-filter: blur(20px);
+    transform: translate(-50%, -50%);
+}
+
+.app-window.open {
+    display: flex;
+    animation: windowIn .2s ease;
+}
+
+@keyframes windowIn {
+    from { opacity: 0; transform: translate(-50%, -48%) scale(.98); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.window-header {
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(0,255,156,.045);
+    cursor: grab;
+    touch-action: none;
+}
+
+.window-header:active {
+    cursor: grabbing;
+}
+
+.window-title {
+    color: var(--green);
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.window-controls {
+    display: flex;
+    gap: 7px;
+}
+
+.window-controls button {
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #637783;
+}
+
+.window-controls button.close {
+    background: #ff5c65;
+}
+
+.window-content {
+    flex: 1;
+    min-height: 0;
+    padding: 16px;
+    overflow: auto;
+}
+
+/* TERMINAL */
+
+.terminal-output {
+    min-height: 100%;
+    color: #a5bbb4;
+    font-size: 12px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.terminal-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.terminal-prompt {
+    color: var(--green);
+    white-space: nowrap;
+}
+
+#terminalInput {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: white;
+    caret-color: var(--green);
+    user-select: text;
+}
+
+/* SYSTEM INFO */
+
+.info-grid {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.info-key {
+    color: var(--green);
+}
+
+.info-value {
+    color: #c3d5d0;
+    overflow-wrap: anywhere;
+}
+
+.info-heading {
+    margin-bottom: 20px;
+    color: var(--green);
+    font-size: 22px;
+    font-weight: bold;
+}
+
+/* SHUTDOWN */
+
+#shutdownScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #020405;
+    color: var(--green);
+    text-align: center;
+}
+
+#shutdownScreen.visible {
+    display: flex;
+}
+
+.shutdown-title {
+    font-size: 22px;
+    letter-spacing: 5px;
+}
+
+.shutdown-message {
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.power-button {
+    margin-top: 30px;
+    padding: 12px 22px;
+    border: 1px solid var(--green);
+    border-radius: 5px;
+    background: transparent;
+    color: var(--green);
+}
+
+.power-button:hover {
+    background: rgba(0,255,156,.1);
+}
+
+/* SOUND */
+
+#soundControl {
+    position: fixed;
+    top: 20px;
+    right: 22px;
+    z-index: 90;
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: rgba(0,0,0,.45);
+    color: var(--green);
+    font-size: 10px;
+}
+
+/* SCROLLBAR */
+
+::-webkit-scrollbar {
+    width: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+    border-radius: 5px;
+    background: rgba(0,255,156,.3);
+}
+
+@media (max-width: 600px) {
+    .desktop-icons {
+        top: 110px;
+        left: 12px;
+    }
+
+    .desktop-label {
+        top: 18px;
+        left: 17px;
+    }
+
+    .taskbar-brand {
+        display: none;
+    }
+
+    #taskbar {
+        padding: 0 9px;
+        gap: 8px;
+    }
+
+    .app-window {
+        width: calc(100vw - 18px);
+        height: min(470px, calc(100vh - 85px));
+    }
+
+    .info-grid {
+        grid-template-columns: 90px 1fr;
+        font-size: 11px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="background"></div>
+
+<!-- BOOT SCREEN -->
+<section id="bootScreen">
+    <div class="boot-content">
+
+        <div class="logo">BP</div>
+
+        <h1 class="boot-title">BLACK PARROT</h1>
+        <div class="boot-subtitle">OPERATING SYSTEM</div>
+        <div class="boot-version">BP OS ENGINE · VERSION 7.3.0</div>
+
+        <div class="boot-progress-area">
+            <div class="boot-status">
+                <span id="bootStatus">INITIALIZING SYSTEM...</span>
+                <span id="bootPercent">0%</span>
+            </div>
+
+            <div class="progress-track">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+
+            <div class="boot-log" id="bootLog"></div>
+        </div>
+
+        <div class="boot-hint" id="bootHint">
+            CLICK ANYWHERE OR PRESS ENTER TO START
+        </div>
+
+    </div>
+</section>
+
+<!-- SOUND BUTTON -->
+<button id="soundControl" type="button">♫ SOUND: OFF</button>
+
+<!-- DESKTOP -->
+<main id="desktop">
+
+    <div class="desktop-label">
+        <strong>BLACK PARROT OS</strong>
+        BP OS ENGINE / 7.3.0<br>
+        SYSTEM STATUS: ONLINE
+    </div>
+
+    <div class="desktop-icons">
+
+        <button class="desktop-icon" data-app="terminal">
+            <span class="symbol">⌘</span>
+            <span>Terminal</span>
+        </button>
+
+        <button class="desktop-icon" data-app="system">
+            <span class="symbol">▣</span>
+            <span>System Info</span>
+        </button>
+
+        <button class="desktop-icon" data-app="about">
+            <span class="symbol">◈</span>
+            <span>About BP</span>
+        </button>
+
+    </div>
+
+    <div class="desktop-center">
+        <div class="desktop-mark">BP</div>
+        <div class="desktop-caption">BUILT DIFFERENT. BUILT BY BLACK PARROT.</div>
+    </div>
+
+    <!-- TERMINAL WINDOW -->
+    <section class="app-window" id="terminalWindow">
+        <header class="window-header">
+            <span class="window-title">⌘ BLACK PARROT TERMINAL</span>
+            <div class="window-controls">
+                <button class="close" data-close="terminalWindow" aria-label="Close terminal"></button>
+            </div>
+        </header>
+
+        <div class="window-content" id="terminalContent">
+            <div class="terminal-output" id="terminalOutput">
+BLACK PARROT OS [Version 7.3.0]
+BP OS Engine — Interactive Simulation
+Type 'help' to see available commands.
+
+            </div>
+
+            <div class="terminal-line">
+                <span class="terminal-prompt">root@blackparrot:~#</span>
+                <input id="terminalInput" type="text"
+                       autocomplete="off" spellcheck="false"
+                       aria-label="Terminal command">
+            </div>
+        </div>
+    </section>
+
+    <!-- SYSTEM WINDOW -->
+    <section class="app-window" id="systemWindow">
+        <header class="window-header">
+            <span class="window-title">▣ SYSTEM INFORMATION</span>
+            <div class="window-controls">
+                <button class="close" data-close="systemWindow" aria-label="Close system information"></button>
+            </div>
+        </header>
+
+        <div class="window-content">
+            <div class="info-heading">BLACK PARROT OS</div>
+            <div class="info-grid">
+                <span class="info-key">OS</span>
+                <span class="info-value">Black Parrot OS</span>
+
+                <span class="info-key">Version</span>
+                <span class="info-value">7.3.0 / BP OS Engine</span>
+
+                <span class="info-key">Architecture</span>
+                <span class="info-value">x86_64 (simulated)</span>
+
+                <span class="info-key">Kernel</span>
+                <span class="info-value">BP-Kernel 7.3.0-sim</span>
+
+                <span class="info-key">Shell</span>
+                <span class="info-value">BP Shell</span>
+
+                <span class="info-key">Environment</span>
+                <span class="info-value">Browser Desktop Simulation</span>
+
+                <span class="info-key">Status</span>
+                <span class="info-value">ONLINE</span>
+
+                <span class="info-key">Developer</span>
+                <span class="info-value">Aftab Sunny (Black Parrot)</span>
+
+                <span class="info-key">Engine</span>
+                <span class="info-value">BlackParrot Engine</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- ABOUT WINDOW -->
+    <section class="app-window" id="aboutWindow">
+        <header class="window-header">
+            <span class="window-title">◈ ABOUT BLACK PARROT</span>
+            <div class="window-controls">
+                <button class="close" data-close="aboutWindow" aria-label="Close about window"></button>
+            </div>
+        </header>
+
+        <div class="window-content">
+            <div class="info-heading">A DIFFERENT KIND OF SYSTEM.</div>
+
+            <p style="color:var(--green);font-size:12px;line-height:2;">
+                BLACK PARROT OS
+            </p>
+
+            <p style="font-size:12px;line-height:2;color:#a5bbb4;">
+                A browser-based operating system experience built
+                around the Black Parrot identity.
+            </p>
+
+            <p style="font-size:12px;line-height:2;color:#a5bbb4;">
+                This is an interactive OS simulation. Boot messages,
+                hardware checks, and terminal commands are simulated;
+                this webpage does not install or run a real operating system.
+            </p>
+
+            <div style="margin-top:35px;color:var(--green);font-size:11px;">
+                BUILT BY AFTAB SUNNY (BLACK PARROT)
+            </div>
+        </div>
+    </section>
+
+    <!-- TASKBAR -->
+    <footer id="taskbar">
+        <button class="start-button" id="startButton">◈ START</button>
+        <span class="taskbar-brand">BLACK PARROT OS</span>
+
+        <div class="taskbar-spacer"></div>
+
+        <span class="taskbar-status">● SYSTEM ONLINE</span>
+        <span id="clock">00:00</span>
+    </footer>
+
+    <!-- START MENU -->
+    <div id="startMenu">
+        <div class="menu-heading">BLACK PARROT MENU</div>
+        <button class="menu-item" data-open="terminalWindow">⌘ &nbsp; Terminal</button>
+        <button class="menu-item" data-open="systemWindow">▣ &nbsp; System Information</button>
+        <button class="menu-item" data-open="aboutWindow">◈ &nbsp; About Black Parrot</button>
+        <button class="menu-item" id="restartButton">↻ &nbsp; Restart System</button>
+        <button class="menu-item" id="shutdownButton">⏻ &nbsp; Shut Down</button>
+    </div>
+
+</main>
+
+<!-- SHUTDOWN SCREEN -->
+<section id="shutdownScreen">
+    <div class="shutdown-title">SYSTEM HALTED</div>
+    <div class="shutdown-message">BLACK PARROT OS HAS BEEN SHUT DOWN.</div>
+    <button class="power-button" id="powerOnButton">⏻ POWER ON</button>
+</section>
+
+<script>
+"use strict";
+
+/* =========================================
+   BLACK PARROT OS — BP OS ENGINE
+   Browser-based operating system simulation
+========================================= */
+
+const $ = (selector) => document.querySelector(selector);
+
+const bootScreen = $("#bootScreen");
+const desktop = $("#desktop");
+const bootLog = $("#bootLog");
+const progressFill = $("#progressFill");
+const bootPercent = $("#bootPercent");
+const bootStatus = $("#bootStatus");
+const bootHint = $("#bootHint");
+const soundControl = $("#soundControl");
+const shutdownScreen = $("#shutdownScreen");
+
+let booting = false;
+let booted = false;
+let soundEnabled = false;
+let bootTimer = null;
+let clockTimer = null;
+let bootProgress = 0;
+let audioContext = null;
+let highestZ = 20;
+
+/* BOOT MESSAGES */
+
+const bootMessages = [
+    "[    0.001] BP OS Engine initializing...",
+    "[    0.083] Loading system configuration...",
+    "[    0.162] Detecting virtual hardware...",
+    "[    0.249] CPU architecture: x86_64 [SIMULATED]",
+    "[    0.338] Memory subsystem initialized...",
+    "[    0.427] Loading BP-Kernel 7.3.0...",
+    "[    0.521] Initializing device manager...",
+    "[    0.608] Mounting virtual filesystem...",
+    "[    0.694] Starting system services...",
+    "[    0.783] Loading graphical environment...",
+    "[    0.867] Initializing BP Shell...",
+    "[    0.931] Starting desktop environment...",
+    "[    0.985] System initialization complete."
+];
+
+/* AUDIO ENGINE */
+
+function initializeAudio() {
+    if (audioContext) return true;
+
+    try {
+        const AudioContextClass =
+            window.AudioContext || window.webkitAudioContext;
+
+        if (!AudioContextClass) return false;
+
+        audioContext = new AudioContextClass();
+        return true;
+    } catch (error) {
+        console.warn("Audio is unavailable:", error);
+        return false;
+    }
+}
+
+async function playTone(frequency = 700, duration = 0.07, type = "sine") {
+    if (!soundEnabled || !initializeAudio()) return;
+
+    try {
+        if (audioContext.state === "suspended") {
+            await audioContext.resume();
+        }
+
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(
+            frequency,
+            audioContext.currentTime
+        );
+
+        gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(
+            0.045,
+            audioContext.currentTime + 0.015
+        );
+        gain.gain.exponentialRampToValueAtTime(
+            0.0001,
+            audioContext.currentTime + duration
+        );
+
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + duration + 0.02);
+    } catch (error) {
+        console.warn("Could not play sound:", error);
+    }
+}
+
+function toggleSound() {
+    soundEnabled = !soundEnabled;
+
+    soundControl.textContent = soundEnabled
+        ? "♫ SOUND: ON"
+        : "♫ SOUND: OFF";
+
+    if (soundEnabled) {
+        initializeAudio();
+        playTone(850, 0.1);
+    }
+}
+
+/* BOOT LOG */
+
+function addBootLog(message, className = "") {
+    const line = document.createElement("div");
+    line.textContent = message;
+    if (className) line.className = className;
+
+    bootLog.appendChild(line);
+
+    while (bootLog.children.length > 7) {
+        bootLog.removeChild(bootLog.firstChild);
+    }
+}
+
+/* START SYSTEM */
+
+function startBoot() {
+    if (booting || booted) return;
+
+    booting = true;
+    booted = false;
+    bootProgress = 0;
+
+    clearInterval(bootTimer);
+    clearInterval(clockTimer);
+
+    shutdownScreen.classList.remove("visible");
+    desktop.classList.remove("visible");
+    desktop.style.display = "none";
+
+    bootScreen.classList.remove("hidden");
+    bootLog.innerHTML = "";
+
+    progressFill.style.width = "0%";
+    bootPercent.textContent = "0%";
+    bootStatus.textContent = "INITIALIZING SYSTEM...";
+    bootHint.textContent = "SYSTEM BOOT IN PROGRESS...";
+
+    let messageIndex = 0;
+
+    bootTimer = setInterval(() => {
+        bootProgress += Math.random() * 3.4 + 1.1;
+
+        if (bootProgress > 100) {
+            bootProgress = 100;
+        }
+
+        progressFill.style.width = bootProgress + "%";
+        bootPercent.textContent = Math.floor(bootProgress) + "%";
+
+        if (messageIndex < bootMessages.length &&
+            bootProgress >= (messageIndex + 1) * 7.2) {
+
+            const message = bootMessages[messageIndex++];
+            addBootLog(message, "success");
+            playTone(550 + Math.random() * 450, 0.045);
+        }
+
+        if (bootProgress >= 100) {
+            clearInterval(bootTimer);
+            bootTimer = null;
+
+            bootStatus.textContent = "SYSTEM READY";
+            bootHint.textContent = "WELCOME TO BLACK PARROT OS";
+
+            addBootLog("[ OK ] Welcome to Black Parrot OS.", "success");
+            playTone(1000, 0.12);
+            setTimeout(completeBoot, 900);
+        }
+    }, 90);
+}
+
+function completeBoot() {
+    booting = false;
+    booted = true;
+
+    bootScreen.classList.add("hidden");
+
+    desktop.style.display = "block";
+    requestAnimationFrame(() => {
+        desktop.classList.add("visible");
+    });
+
+    startClock();
+}
+
+/* RESTART */
+
+function restartSystem() {
+    closeAllWindows();
+    $("#startMenu").classList.remove("open");
+
+    booted = false;
+    booting = false;
+
+    clearInterval(bootTimer);
+    clearInterval(clockTimer);
+
+    startBoot();
+}
+
+/* SHUTDOWN */
+
+function shutdownSystem() {
+    clearInterval(bootTimer);
+    clearInterval(clockTimer);
+
+    booted = false;
+    booting = false;
+
+    closeAllWindows();
+
+    desktop.classList.remove("visible");
+    desktop.style.display = "none";
+
+    bootScreen.classList.add("hidden");
+    shutdownScreen.classList.add("visible");
+
+    playTone(250, 0.2);
+}
+
+/* POWER ON */
+
+function powerOn() {
+    shutdownScreen.classList.remove("visible");
+    bootScreen.classList.remove("hidden");
+    startBoot();
+}
+
+/* CLOCK */
+
+function startClock() {
+    clearInterval(clockTimer);
+
+    const updateClock = () => {
+        const now = new Date();
+
+        $("#clock").textContent = now.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    };
+
+    updateClock();
+    clockTimer = setInterval(updateClock, 1000);
+}
+
+/* WINDOW MANAGEMENT */
+
+function openWindow(id) {
+    const windowElement = document.getElementById(id);
+    if (!windowElement) return;
+
+    highestZ += 1;
+    windowElement.style.zIndex = highestZ;
+    windowElement.classList.add("open");
+
+    $("#startMenu").classList.remove("open");
+
+    if (id === "terminalWindow") {
+        setTimeout(() => $("#terminalInput").focus(), 100);
+    }
+}
+
+function closeWindow(id) {
+    const windowElement = document.getElementById(id);
+    if (windowElement) {
+        windowElement.classList.remove("open");
+    }
+}
+
+function closeAllWindows() {
+    document.querySelectorAll(".app-window").forEach((windowElement) => {
+        windowElement.classList.remove("open");
+    });
+}
+
+/* DRAGGABLE WINDOWS */
+
+document.querySelectorAll(".app-window").forEach((windowElement) => {
+    const header = windowElement.querySelector(".window-header");
+
+    let dragging = false;
+    let startX = 0;
+    let startY = 0;
+    let initialLeft = 0;
+    let initialTop = 0;
+
+    header.addEventListener("pointerdown", (event) => {
+        if (event.target.closest("button")) return;
+
+        dragging = true;
+        header.setPointerCapture(event.pointerId);
+
+        const rect = windowElement.getBoundingClientRect();
+
+        windowElement.style.transform = "none";
+        windowElement.style.left = rect.left + "px";
+        windowElement.style.top = rect.top + "px";
+
+        initialLeft = rect.left;
+        initialTop = rect.top;
+        startX = event.clientX;
+        startY = event.clientY;
+
+        highestZ += 1;
+        windowElement.style.zIndex = highestZ;
+    });
+
+    header.addEventListener("pointermove", (event) => {
+        if (!dragging) return;
+
+        const maxLeft = window.innerWidth - 100;
+        const maxTop = window.innerHeight - 80;
+
+        const nextLeft = Math.max(
+            0,
+            Math.min(maxLeft, initialLeft + event.clientX - startX)
+        );
+
+        const nextTop = Math.max(
+            0,
+            Math.min(maxTop, initialTop + event.clientY - startY)
+        );
+
+        windowElement.style.left = nextLeft + "px";
+        windowElement.style.top = nextTop + "px";
+    });
+
+    const stopDragging = () => {
+        dragging = false;
+    };
+
+    header.addEventListener("pointerup", stopDragging);
+    header.addEventListener("pointercancel", stopDragging);
+});
+
+/* TERMINAL */
+
+const terminalOutput = $("#terminalOutput");
+const terminalInput = $("#terminalInput");
+
+function printTerminal(text, className = "") {
+    const line = document.createElement("div");
+    line.textContent = text;
+
+    if (className) {
+        line.style.color = className;
+    }
+
+    terminalOutput.appendChild(line);
+    terminalOutput.scrollTop = terminalOutput.scrollHeight;
+}
+
+const commands = {
+    help() {
+        printTerminal("");
+        printTerminal("AVAILABLE COMMANDS", "#00ff9c");
+        printTerminal("--------------------------------");
+        printTerminal("help       - Show available commands");
+        printTerminal("about      - About Black Parrot OS");
+        printTerminal("neofetch   - Display system information");
+        printTerminal("whoami     - Current user");
+        printTerminal("date       - Current date and time");
+        printTerminal("hostname   - Display hostname");
+        printTerminal("uname      - Kernel information");
+        printTerminal("ls         - List virtual files");
+        printTerminal("pwd        - Current directory");
+        printTerminal("clear      - Clear terminal");
+        printTerminal("reboot     - Restart system");
+        printTerminal("shutdown   - Shut down system");
+        printTerminal("");
+    },
+
+    about() {
+        printTerminal("Black Parrot OS — BP OS Engine 7.3.0");
+        printTerminal("A browser-based operating system simulation.");
+        printTerminal("Developer: Aftab Sunny (Black Parrot)");
+    },
+
+    whoami() {
+        printTerminal("root");
+    },
+
+    date() {
+        printTerminal(new Date().toString());
+    },
+
+    hostname() {
+        printTerminal("blackparrot");
+    },
+
+    uname() {
+        printTerminal("BP-Kernel 7.3.0-sim x86_64 Browser-Simulation");
+    },
+
+    ls() {
+        printTerminal("Desktop  Documents  Downloads  System  Applications");
+    },
+
+    pwd() {
+        printTerminal("/home/blackparrot");
+    },
+
+    neofetch() {
+        printTerminal("");
+        printTerminal("       ██████╗ ██████╗");
+        printTerminal("       ██╔══██╗██╔══██╗");
+        printTerminal("       ██████╔╝██████╔╝");
+        printTerminal("       ██╔══██╗██╔═══╝");
+        printTerminal("       ██████╔╝██║");
+        printTerminal("       ╚═════╝ ╚═╝");
+        printTerminal("");
+        printTerminal("OS: Black Parrot OS 7.3.0", "#00ff9c");
+        printTerminal("Kernel: BP-Kernel 7.3.0-sim");
+        printTerminal("Shell: BP Shell");
+        printTerminal("User: root");
+        printTerminal("Architecture: x86_64 (simulated)");
+        printTerminal("Environment: Browser");
+        printTerminal("");
+    },
+
+    clear() {
+        terminalOutput.innerHTML = "";
+    },
+
+    reboot() {
+        printTerminal("Restarting Black Parrot OS...");
+        setTimeout(restartSystem, 500);
+    },
+
+    shutdown() {
+        printTerminal("Shutting down Black Parrot OS...");
+        setTimeout(shutdownSystem, 500);
+    }
+};
+
+function executeCommand(rawCommand) {
+    const input = rawCommand.trim();
+    if (!input) return;
+
+    printTerminal("root@blackparrot:~# " + input, "#00ff9c");
+
+    const [command] = input.toLowerCase().split(/\s+/);
+
+    if (commands[command]) {
+        commands[command]();
+    } else {
+        printTerminal(
+            "Command not found: " + command +
+            ". Type 'help' for available commands.",
+            "#ff7777"
+        );
+    }
+
+    $("#terminalContent").scrollTop =
+        $("#terminalContent").scrollHeight;
+}
+
+/* EVENT LISTENERS — REGISTERED ONCE */
+
+terminalInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+        const command = terminalInput.value;
+        terminalInput.value = "";
+        executeCommand(command);
+    }
+});
+
+document.querySelectorAll("[data-app]").forEach((button) => {
+    button.addEventListener("click", () => {
+        const app = button.dataset.app;
+        openWindow(app + "Window");
+    });
+});
+
+document.querySelectorAll("[data-open]").forEach((button) => {
+    button.addEventListener("click", () => {
+        openWindow(button.dataset.open);
+    });
+});
+
+document.querySelectorAll("[data-close]").forEach((button) => {
+    button.addEventListener("click", () => {
+        closeWindow(button.dataset.close);
+    });
+});
+
+$("#startButton").addEventListener("click", () => {
+    $("#startMenu").classList.toggle("open");
+});
+
+$("#restartButton").addEventListener("click", restartSystem);
+$("#shutdownButton").addEventListener("click", shutdownSystem);
+$("#powerOnButton").addEventListener("click", powerOn);
+soundControl.addEventListener("click", toggleSound);
+
+/* BOOT INTERACTION */
+
+bootScreen.addEventListener("click", () => {
+    if (!booting && !booted) {
+        startBoot();
+    }
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !booting && !booted) {
+        startBoot();
+    }
+
+    if (event.key === "Escape") {
+        $("#startMenu").classList.remove("open");
+    }
+
+    if (event.ctrlKey && event.altKey && event.key.toLowerCase() === "t") {
+        if (booted) {
+            openWindow("terminalWindow");
+        }
+    }
+});
+
+/* INITIAL STATE */
+
+$("#startMenu").classList.remove("open");
+startBoot();
+
+</script>
+</body>
+</html>

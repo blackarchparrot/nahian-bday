@@ -1,0 +1,213 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root,
+[data-theme="modern"] {
+  --theme-bg: #f7f8fa;
+  --theme-surface: #ffffff;
+  --theme-surface-muted: #f1f4f8;
+  --theme-primary: #263b5b;
+  --theme-secondary: #64748b;
+  --theme-accent: #477b91;
+  --theme-text: #202938;
+  --theme-border: #e2e8f0;
+}
+
+[data-theme="warm"] {
+  --theme-bg: #f5f1ea;
+  --theme-surface: #fffcf7;
+  --theme-surface-muted: #efe9de;
+  --theme-primary: #37352f;
+  --theme-secondary: #898477;
+  --theme-accent: #a47755;
+  --theme-text: #292720;
+  --theme-border: #e4ddd0;
+}
+
+[data-theme="earthy"] {
+  --theme-bg: #f2f3ee;
+  --theme-surface: #ffffff;
+  --theme-surface-muted: #e9ece4;
+  --theme-primary: #34483c;
+  --theme-secondary: #788579;
+  --theme-accent: #b47c55;
+  --theme-text: #252d27;
+  --theme-border: #dce1d7;
+}
+
+[data-theme="navy"] {
+  --theme-bg: #f4f6f9;
+  --theme-surface: #ffffff;
+  --theme-surface-muted: #ebf0f5;
+  --theme-primary: #23395b;
+  --theme-secondary: #718096;
+  --theme-accent: #b38b59;
+  --theme-text: #202b3c;
+  --theme-border: #dce3ec;
+}
+
+[data-theme="editorial"] {
+  --theme-bg: #f3f0ec;
+  --theme-surface: #faf9f6;
+  --theme-surface-muted: #eae4dc;
+  --theme-primary: #48413b;
+  --theme-secondary: #898078;
+  --theme-accent: #9a6960;
+  --theme-text: #302c29;
+  --theme-border: #e1dbd2;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--theme-bg);
+    color: var(--theme-text);
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clean human-crafted editorial card surface */
+.surface-card {
+  background-color: var(--theme-surface);
+  border: 1px solid var(--theme-border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -16px rgba(15, 23, 42, 0.08);
+}
+
+/* Dark optical projection chamber strictly for the physical light hologram */
+.holo-chamber {
+  background: radial-gradient(
+    ellipse 80% 75% at 50% 54%,
+    #0b1c36 0%,
+    #060d1b 55%,
+    #040812 100%
+  );
+  border: 1px solid rgba(38, 59, 91, 0.35);
+  box-shadow:
+    0 16px 40px -18px rgba(15, 23, 42, 0.38),
+    inset 0 0 48px rgba(0, 217, 255, 0.07);
+}
+
+.holo-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 217, 255, 0.06) 0px,
+    rgba(0, 217, 255, 0.06) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 3px;
+}
+
+/* Eye-charming & glittering answer box for Fun Roast Buttons */
+@keyframes roastShimmerSweep {
+  0% {
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(230%) skewX(-18deg);
+  }
+}
+
+@keyframes roastGlitterTwinkle {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22) rotate(22deg);
+  }
+}
+
+.roast-answer-box {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    135deg,
+    #1e3a5f 0%,
+    #2b4c7e 38%,
+    #356982 72%,
+    #4c3d75 100%
+  );
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  box-shadow:
+    0 10px 28px -12px rgba(38, 59, 91, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 18px rgba(56, 189, 248, 0.16);
+}
+
+.roast-answer-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 14% 24%, rgba(253, 224, 71, 0.72) 0, rgba(253, 224, 71, 0) 2.5px),
+    radial-gradient(circle at 86% 22%, rgba(165, 243, 252, 0.85) 0, rgba(165, 243, 252, 0) 2.5px),
+    radial-gradient(circle at 72% 80%, rgba(253, 224, 71, 0.65) 0, rgba(253, 224, 71, 0) 2px),
+    radial-gradient(circle at 26% 78%, rgba(244, 180, 255, 0.7) 0, rgba(244, 180, 255, 0) 2px);
+}
+
+.roast-answer-shimmer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 46%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: roastShimmerSweep 2.8s ease-in-out infinite;
+}
+
+.roast-glitter-star {
+  animation: roastGlitterTwinkle 1.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roast-answer-shimmer,
+  .roast-glitter-star {
+    animation: none;
+  }
+}
